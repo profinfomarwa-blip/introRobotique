@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Introduction à la robotique avec l’ESP32</title>
+<meta name="claude:search" content="Vidéo animée et narrée en français qui présente la robotique et les objets connectés : carte ESP32, capteurs, actionneurs et communication Wi-Fi. Destinée à des élèves, avec lecture, pause et navigation entre les scènes.">
+<style>
+:root{--bg:#eef5f3;--fg:#0c2e2b;--card:#fff;--cu:#b25e12;--line:#0f6b5f;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#081d1b;--fg:#e6f4f0;--card:#0f2e2a;--cu:#f0a44b;--line:#4cc2ac;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#081d1b;--fg:#e6f4f0;--card:#0f2e2a;--cu:#f0a44b;--line:#4cc2ac;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,sans-serif;padding:12px}
+main{max-width:760px;margin:auto}
+#scene{background:var(--card);border:3px solid var(--line);border-radius:14px;padding:20px;min-height:460px}
+h1{font-size:1.5rem;margin:0 0 14px;color:var(--cu)}
+.big{font-size:4rem;text-align:center;margin:12px}
+.row{display:flex;gap:12px;align-items:center;border-left:4px solid var(--cu);padding:6px 12px;margin:10px 0;opacity:0;animation:in .6s forwards}
+.row b{font-size:2rem;min-width:44px;text-align:center}
+@keyframes in{to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.row{animation:none;opacity:1}}
+pre{font-size:.95rem;overflow-x:auto;border:1px dashed var(--line);padding:10px}
+#sub{min-height:5em;margin:10px 0}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+button{flex:1;font:inherit;padding:10px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+progress{width:100%;accent-color:var(--cu)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.grid figure{display:block;margin:0;padding:8px;text-align:center;border:1px solid var(--line)}
+.grid svg{width:100px;height:100px}
+.hero svg{display:block;width:150px;margin:0 auto}
+.def{font-weight:600}
+.d{display:block;width:100%;max-width:440px;margin:auto;color:var(--fg)}
+.d text{fill:var(--fg);font-size:13px;text-anchor:middle}
+.d .b{fill:var(--card);stroke:var(--cu);stroke-width:2}
+body{font-family:"Trebuchet MS",system-ui,sans-serif}
+header{display:flex;justify-content:space-between;gap:8px;font-weight:700;color:var(--line);margin-bottom:8px}
+#scene{border-width:1px;border-top:8px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 8px 24px #0002}
+h1{text-align:center;padding-bottom:10px;border-bottom:3px solid var(--cu)}
+.row,.grid figure{background:var(--bg);border-radius:10px}
+.grid figure{border:1px solid var(--line);border-top:4px solid var(--cu)}
+.def{background:var(--bg);border-left:5px solid var(--cu);border-radius:8px;padding:12px}
+.name{text-align:center;font-size:1.4rem;font-weight:700;color:var(--line)}
+.name span{font-size:1rem;font-weight:400;color:var(--fg)}
+pre{background:#0c2e2b;color:#e6f4f0;border:0;border-radius:10px;padding:14px}
+#sub{background:var(--card);border-radius:10px;padding:10px 14px}
+button{border-radius:24px}
+#play{background:var(--line);color:var(--card);font-weight:700}
+h2{font-size:1.1rem;color:var(--cu)}
+.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:10px}
+.parts div{display:flex;gap:10px;align-items:center;border:2px solid;border-radius:12px;padding:8px}
+.parts b{flex:none;width:30px;height:30px;border-radius:50%;color:#fff;text-align:center;line-height:30px}
+dt{margin-top:10px}code{background:var(--bg);border-radius:5px;padding:2px 6px;font-size:.9rem;overflow-wrap:anywhere}
+dd{margin:2px 0 0 10px}
+</style>
+</head>
+<body>
+<main>
+<header><span>Info avec Madame Marwa</span><span id="num"></span></header>
+<div id="scene"></div>
+<progress id="bar" max="10" value="1"></progress>
+<p id="sub" aria-live="polite"></p>
+<nav>
+<button id="prev">Précédent</button>
+<button id="play">Lire</button>
+<button id="next">Suivant</button>
+<button id="mute">Couper la musique</button>
+</nav>
+</main>
+<script>
+const R=(x,y,w,h,f,r=4)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`;
+const C=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+const P=(d,c='#999',w=4)=>`<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none"/>`;
+const pic=b=>`<svg viewBox="0 0 100 100" aria-hidden="true">${b}</svg>`;
+const pins=x=>[0,1,2,3,4,5,6,7].map(k=>R(x,20+k*9,8,4,'#d4a017',1)).join('');
+const esp=pic(R(24,6,52,88,'#1d2730')+R(32,14,36,34,'#b9c0c6')+P('M36 24V17H44V24H52V17H64','#666',2)+pins(17)+pins(75)+R(42,84,16,12,'#ccc',2)+C(34,80,3,'#e33'));
+const dht=pic(R(25,10,50,62,'#2f7fd6')+P('M33 22H67M33 32H67M33 42H67M33 52H67','#dceaff')+P('M36 72V96M50 72V96M64 72V96'));
+const ldr=pic(C(50,40,32,'#e0b070')+P('M30 26H68V34H32V42H68V50H32V58H66','#a32',4)+P('M40 70V96M60 70V96'));
+const ir=pic(R(20,30,60,50,'#14532d')+C(36,20,10,'#eee')+C(64,20,10,'#222')+R(40,48,20,14,'#2f7fd6')+P('M35 80V96M50 80V96M65 80V96'));
+const led=pic(P('M42 62V96M58 62V84')+`<path d="M30 62V38a20 20 0 0 1 40 0V62Z" fill="#e53935"/>`+R(26,60,48,7,'#b71c1c',2));
+const buz=pic(C(50,45,34,'#222')+C(50,45,24,'#333')+C(50,45,7,'#000')+P('M38 76V96M62 76V96'));
+const servo=pic(R(18,38,64,48,'#1976d2')+R(8,48,84,8,'#1565c0')+C(38,38,12,'#ddd')+R(34,12,8,28,'#fff')+P('M70 86Q70 98 96 96','#e67e22'));
+const step=pic(C(50,46,36,'#b9c0c6')+C(50,32,9,'#d4a017')+R(30,70,40,20,'#2f7fd6')+P('M38 90V99M46 90V99M54 90V99M62 90V99','#e67e22',3));
+const cards=a=>'<div class="grid">'+a.map((c,k)=>`<figure class="row" style="animation-delay:${k}s">${c[0]}<figcaption><strong>${c[1]}</strong><br>${c[2]}</figcaption></figure>`).join('')+'</div>';
+const svg=(h,b,l)=>`<svg class="d" viewBox="0 0 340 ${h}" role="img" aria-label="${l}"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="currentColor"/></marker></defs>${b}</svg>`;
+const box=(x,y,w,a,b='',r=6)=>`<rect x="${x}" y="${y}" width="${w}" height="44" rx="${r}" class="b"/><text x="${x+w/2}" y="${y+(b?19:27)}">${a}</text><text x="${x+w/2}" y="${y+35}">${b}</text>`;
+const ar=d=>`<path d="${d}" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#a)"/>`;
+const tx=(x,y,t)=>`<text x="${x}" y="${y}">${t}</text>`;
+const objet=svg(300,box(5,70,95,'Capteurs','(entrées)')+box(122,70,96,'ESP32','(traitement)')+box(240,70,95,'Actionneurs','(sorties)')+ar('M100 92H120')+ar('M218 92H238')+box(122,0,96,'Alimentation')+ar('M170 44V68')+box(122,150,96,'Wi-Fi','(communication)')+ar('M170 116V148')+ar('M170 148V116')+box(100,240,140,'Téléphone / PC')+ar('M170 196V238')+ar('M170 238V196'),'Schéma d’un objet connecté');
+const flow=svg(360,box(120,0,100,'Début','',22)+ar('M170 44V62')+box(90,64,160,'Lire la température')+ar('M170 108V128')+'<path class="b" d="M170 130L250 165L170 200L90 165Z"/>'+tx(170,170,'T &gt; 30 ?')+ar('M90 165H80V238')+ar('M250 165H260V238')+tx(68,158,'Oui')+tx(274,158,'Non')+box(5,240,150,'Allumer la LED','Activer le buzzer')+box(185,240,150,'Éteindre la LED','Arrêter le buzzer')+ar('M80 284V320H170')+ar('M260 284V320H170')+ar('M170 320V350H4V86H88'),'Organigramme de l’alarme de température');
+const rows=a=>a.map((r,k)=>`<div class="row" style="animation-delay:${k}s"><div><strong>${r[0]}</strong><br>${r[1]}</div></div>`).join('');
+const def=t=>`<p class="def">${t}</p>`;
+const col=['#1565c0','#2e7d32','#c56000','#6a1b9a','#c62828','#00796b','#5d4037','#455a64'];
+const objet2=(()=>{const bl=(x,y,w,c,i,a,b)=>`<rect x="${x}" y="${y}" width="${w}" height="76" rx="14" fill="${c}"/>`+[[24,i,22],[48,a,14],[66,b,11]].map(t=>`<text x="${x+w/2}" y="${y+t[0]}" style="fill:#fff;font-size:${t[2]}px;font-weight:700">${t[1]}</text>`).join('');
+return svg(380,bl(115,2,110,col[7],'🔋','Alimentation','Énergie')+bl(2,122,96,col[0],'🌡️','Capteurs','Entrées')+bl(122,122,96,col[1],'🧠','ESP32','Traitement')+bl(242,122,96,col[2],'⚙️','Actionneurs','Sorties')+ar('M170 80V120')+ar('M100 160H120')+ar('M220 160H240')+ar('M170 200V236')+ar('M170 236V200')+tx(232,222,'Wi-Fi 📶')+bl(95,240,150,col[3],'📱','Téléphone ou PC','Afficher et commander')+tx(170,345,'1. Mesurer → 2. Traiter → 3. Agir')+tx(170,365,'4. Communiquer'),'Schéma d’un objet connecté')})();
+const parts=[['Antenne','Wi-Fi et Bluetooth'],['Module ESP32','Le cerveau : microcontrôleur et mémoire'],['Broches','Branchement : GPIO, 3V3, GND, VIN'],['Convertisseur USB-série','Dialogue entre le PC et la puce'],['Régulateur de tension','Fournit 3,3 V à la carte'],['Port USB','Alimentation et téléversement'],['Boutons EN et BOOT','Redémarrer, téléverser'],['LED témoin','Indique que la carte est alimentée']];
+const mark=(n,x,y,px,py)=>P(`M${px} ${py}L${x} ${y}`,col[n],2)+C(x,y,14,col[n])+`<text x="${x}" y="${y+5}" style="fill:#fff;font-weight:700">${n+1}</text>`;
+const board=svg(300,R(100,5,140,285,'#1d2730',10)+P('M135 30V16H150V30H165V16H180V30H195V16H210','#d4a017',3)+R(125,40,90,84,'#b9c0c6')+'<text x="170" y="87" style="fill:#000">ESP32</text>'+[0,1,2,3,4,5,6,7,8,9,10,11].map(k=>R(103,45+k*17,10,7,'#d4a017',1)+R(227,45+k*17,10,7,'#d4a017',1)).join('')+R(148,145,44,30,'#000')+R(148,195,44,22,'#666')+C(126,240,6,'#e33')+R(122,258,22,18,'#eee')+R(196,258,22,18,'#eee')+R(150,262,40,34,'#ccc',2)+mark(0,55,23,135,23)+mark(1,290,75,215,75)+mark(2,50,110,103,110)+mark(3,290,160,192,160)+mark(4,50,205,148,206)+mark(5,290,292,190,285)+mark(6,290,245,207,262)+mark(7,50,250,121,240),'Carte ESP32 avec ses composants numérotés')+'<div class="parts">'+parts.map((c,k)=>`<div style="border-color:${col[k]}"><b style="background:${col[k]}">${k+1}</b><span><strong>${c[0]}</strong><br>${c[1]}</span></div>`).join('')+'</div>';
+const explain=a=>'<h2>Explication du code</h2><dl>'+a.map(l=>`<dt><code>${l[0]}</code></dt><dd>${l[1]}</dd>`).join('')+'</dl>';
+const ex1=explain([['from machine import Pin','Importer l’outil qui commande les broches.'],['from time import sleep','Importer la fonction d’attente.'],['led = Pin(23, Pin.OUT)','La broche 23 est une sortie reliée à la LED.'],['while True:','Répéter sans arrêt les instructions indentées.'],['led.value(1)','Envoyer 1 : la LED s’allume.'],['sleep(1)','Attendre 1 seconde.'],['led.value(0)','Envoyer 0 : la LED s’éteint.']]);
+const ex2=explain([['capteur = Pin(19, Pin.IN)','La broche 19 est une entrée : elle lit le capteur.'],['buzzer = Pin(18, Pin.OUT)','La broche 18 est une sortie : elle commande le buzzer.'],['while True:','Surveiller le capteur en permanence.'],['if capteur.value() == 0:','Si le capteur détecte un obstacle (valeur 0).'],['buzzer.value(1)','Le buzzer sonne.'],['else: buzzer.value(0)','Sinon, le buzzer se tait.'],['sleep(0.1)','Attendre 0,1 seconde avant la lecture suivante.']]);
+const S=[
+['Introduction à la robotique',`<div class="hero">${esp}<p class="name">Info avec Madame Marwa<br><span>Marwa Zouaoui, 2ème TI, lycée El Bostène Kélibia</span></p></div>`,'Bonjour ! Avec Madame Marwa, nous découvrons aujourd’hui la robotique et les objets connectés.'],
+['La robotique',def('La robotique est le domaine qui s’intéresse à la conception, la construction et la programmation des robots : des machines capables de percevoir, décider et agir.')+rows([['👀 Percevoir','Les capteurs donnent les entrées'],['🧠 Décider','La carte fait le traitement'],['🦾 Agir','Les actionneurs produisent les sorties']]),'La robotique s’intéresse à la conception, la construction et la programmation des robots. Un robot perçoit, décide, puis agit.'],
+['Schéma d’un objet connecté',objet2,'Dans un objet connecté, les capteurs envoient des informations à la carte E S P 32. Elle les traite, commande les actionneurs, et communique par Wi-Fi avec un téléphone ou un ordinateur.'],
+['La carte ESP32',`<div class="hero">${esp}</div>`+rows([['Microcontrôleur et mémoire','Exécutent et stockent le programme'],['Broches GPIO','Relient capteurs et actionneurs'],['Wi-Fi et Bluetooth','Permettent de communiquer']]),'La carte E S P 32 est le cerveau du système. Elle a un microcontrôleur, une mémoire, des broches d’entrées et de sorties, le Wi-Fi et le Bluetooth.'],
+['Les composants de la carte',board,'Voici les composants de la carte : l’antenne, le module E S P 32, les broches, le convertisseur U S B série, le régulateur de tension, le port U S B, les boutons E N et boot, et la LED témoin.'],
+['Les capteurs',def('Un capteur est un composant qui mesure ou détecte une grandeur de l’environnement et la transforme en signal électrique pour la carte.')+cards([[dht,'DHT11','Température et humidité'],[ldr,'LDR','Luminosité'],[ir,'Infrarouge','Obstacle']]),'Un capteur mesure ou détecte une grandeur de l’environnement, et la transforme en signal électrique pour la carte. Observez le D H T 11, bleu et grillagé, la photorésistance, avec sa ligne en zigzag, et le capteur infrarouge, avec ses deux petites lampes.'],
+['Les actionneurs',def('Un actionneur est un composant qui transforme un ordre de la carte en action : lumière, son ou mouvement.')+cards([[led,'LED','Lumière'],[buz,'Buzzer','Son'],[servo,'Servomoteur','Angle précis'],[step,'Moteur pas à pas','Petits pas']]),'Un actionneur transforme un ordre de la carte en action : la LED éclaire, le buzzer sonne, le servomoteur prend un angle précis et le moteur pas à pas tourne par petits pas.'],
+['Exemple : alarme de température',flow,'La carte lit la température. Si elle dépasse 30 degrés, elle allume la LED et active le buzzer. Sinon, elle les arrête. Puis elle recommence.'],
+['Branchement 1 : une LED',svg(190,R(5,20,90,150,'#1d2730',8)+'<text x="50" y="100" style="fill:#fff">ESP32</text>'+P('M95 50H140','#2e9e4f')+R(140,40,50,20,'#d9b382')+P('M152 40V60M164 40V60M176 40V60','#8b2f1d')+P('M190 50H260V75','#2e9e4f')+'<path d="M242 110V92a18 18 0 0 1 36 0V110Z" fill="#e53935"/>'+P('M260 110V150H95','#777')+tx(68,40,'G23')+tx(68,155,'GND')+tx(165,30,'220 Ω')+tx(305,85,'+ longue')+tx(305,100,'patte')+tx(305,130,'− courte'),'Branchement : GPIO 23, résistance de 220 ohms, LED, puis GND')+'<pre>from machine import Pin\nfrom time import sleep\nled = Pin(23, Pin.OUT)\nwhile True:\n    led.value(1)   # allumer\n    sleep(1)\n    led.value(0)   # éteindre\n    sleep(1)</pre>'+ex1,'Pour brancher une LED, reliez la broche 23 à une résistance de 220 ohms, puis à la longue patte de la LED. Reliez la patte courte à G N D. La résistance protège la LED. Ce programme Micro Python la fait clignoter chaque seconde.'],
+['Branchement 2 : capteur et buzzer',svg(250,R(5,20,90,210,'#1d2730',8)+'<text x="50" y="130" style="fill:#fff">ESP32</text>'+R(235,20,100,90,'#14532d',8)+'<text x="285" y="60" style="fill:#fff">Capteur</text><text x="285" y="78" style="fill:#fff">infrarouge</text>'+P('M95 40H235','#e53935')+P('M95 70H235','#777')+P('M95 100H235','#2f7fd6')+tx(165,34,'3V3 → VCC')+tx(165,64,'GND → GND')+tx(165,94,'G19 ← OUT')+C(285,180,38,'#222')+C(285,180,8,'#000')+'<text x="285" y="240">Buzzer actif</text>'+P('M95 165H250','#e67e22')+P('M95 200H250','#777')+tx(165,159,'G18 → +')+tx(165,194,'GND → −'),'Capteur infrarouge sur GPIO 19 et buzzer sur GPIO 18')+'<pre>from machine import Pin\nfrom time import sleep\ncapteur = Pin(19, Pin.IN)\nbuzzer = Pin(18, Pin.OUT)\nwhile True:\n    if capteur.value() == 0:  # obstacle\n        buzzer.value(1)\n    else:\n        buzzer.value(0)\n    sleep(0.1)</pre>'+ex2,'Ici, le capteur infrarouge est une entrée reliée à la broche 19, et le buzzer une sortie reliée à la broche 18. Quand un obstacle est détecté, le buzzer sonne.']
+];
+const $=id=>document.getElementById(id);
+let i=0,on=false,timer,run=0,ac,gain,loop,muted=false,current;
+function show(){
+$('scene').innerHTML='<h1>'+S[i][0]+'</h1>'+S[i][1];
+$('sub').textContent=S[i][2];$('bar').value=i+1;$('num').textContent=(i+1)+' / '+S.length;
+}
+function stop(){run++;clearTimeout(timer);if(window.speechSynthesis)speechSynthesis.cancel()}
+function speak(){
+stop();if(!on)return;
+const id=run,text=S[i][2],start=Date.now();
+const next=()=>{if(id!==run)return;clearTimeout(timer);const wait=Math.max(1500,6000-(Date.now()-start));timer=setTimeout(()=>{if(i<S.length-1){i++;show();speak()}else{on=false;label();music(false)}},wait)};
+if(window.speechSynthesis){
+current=new SpeechSynthesisUtterance(text);current.lang='fr-FR';current.rate=.92;
+current.onend=next;current.onerror=next;speechSynthesis.speak(current);
+timer=setTimeout(next,text.length*110);
+}else timer=setTimeout(next,text.length*70);
+}
+function note(){
+const n=[262,330,392,494,440,392,330,294];let k=0;
+loop=setInterval(()=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=n[k++%8];g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.04,t+.3);g.gain.linearRampToValueAtTime(0,t+1.4);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1.5)},900);
+}
+function music(play){
+clearInterval(loop);
+if(!play||muted)return;
+try{ac=ac||new AudioContext();ac.resume();note()}catch(e){}
+}
+function label(){$('play').textContent=on?'Pause':'Lire'}
+$('play').onclick=()=>{on=!on;if(on&&i===S.length-1&&$('play').textContent==='Lire')i=0;label();show();music(on);speak()};
+$('prev').onclick=()=>{i=Math.max(0,i-1);show();speak()};
+$('next').onclick=()=>{i=Math.min(S.length-1,i+1);show();speak()};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'Activer la musique':'Couper la musique';music(on)};
+show();
+</script>
+</body>
+</html>
